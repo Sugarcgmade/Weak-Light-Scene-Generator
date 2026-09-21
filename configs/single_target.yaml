@@ -1,0 +1,21 @@
+experiment:
+  name: single_gaussian_stage1
+  seed: 42
+
+image:
+  height: 128
+  width: 128
+  num_frames: 1
+
+targets:
+  count: 1
+
+  defaults:
+    intensity: 0.05
+    kernel:
+      type: gaussian
+      sigma_x: 2.0
+      sigma_y: 2.0
+
+  items:
+    - position: [64.0, 64.0]
