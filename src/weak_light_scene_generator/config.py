@@ -36,6 +36,25 @@ class BackgroundConfig:
 
 
 @dataclass(frozen=True)
+class GaussianNoiseConfig:
+    enabled: bool = False
+    mean: float = 0.0
+    sigma: float = 0.0
+
+
+@dataclass(frozen=True)
+class PoissonNoiseConfig:
+    enabled: bool = False
+    photon_scale: float = 1.0
+
+
+@dataclass(frozen=True)
+class NoiseConfig:
+    gaussian: GaussianNoiseConfig
+    poisson: PoissonNoiseConfig
+
+
+@dataclass(frozen=True)
 class GaussianKernelConfig:
     type: str = "gaussian"
     sigma_x: float = 2.0
@@ -60,6 +79,7 @@ class SceneConfig:
     experiment: ExperimentConfig
     image: ImageConfig
     background: BackgroundConfig
+    noise: NoiseConfig
     targets: TargetsConfig
 
 
@@ -76,16 +96,22 @@ def load_config(path: str | Path) -> SceneConfig:
         raise ConfigError(f"Invalid YAML in {config_path}: {exc}") from exc
 
     root = _as_mapping(raw, "root")
-    _reject_unknown(root, {"experiment", "image", "background", "targets"}, "root")
+    _reject_unknown(
+        root,
+        {"experiment", "image", "background", "noise", "targets"},
+        "root",
+    )
 
     experiment = _parse_experiment(root.get("experiment", {}))
     image = _parse_image(_required(root, "image", "root"))
     background = _parse_background(root.get("background", {}))
+    noise = _parse_noise(root.get("noise", {}))
     targets = _parse_targets(_required(root, "targets", "root"), image)
     return SceneConfig(
         experiment=experiment,
         image=image,
         background=background,
+        noise=noise,
         targets=targets,
     )
 
@@ -155,6 +181,57 @@ def _parse_background(value: Any) -> BackgroundConfig:
         )
 
     raise ConfigError("background.type must be 'black', 'constant', or 'gradient'")
+
+
+def _parse_noise(value: Any) -> NoiseConfig:
+    data = _as_mapping(value, "noise")
+    _reject_unknown(data, {"gaussian", "poisson"}, "noise")
+
+    gaussian_data = _as_mapping(data.get("gaussian", {}), "noise.gaussian")
+    _reject_unknown(
+        gaussian_data,
+        {"enabled", "mean", "sigma"},
+        "noise.gaussian",
+    )
+    gaussian_enabled = _as_bool(
+        gaussian_data.get("enabled", False), "noise.gaussian.enabled"
+    )
+    gaussian_mean = _as_float(
+        gaussian_data.get("mean", 0.0), "noise.gaussian.mean"
+    )
+    if gaussian_enabled and "sigma" not in gaussian_data:
+        raise ConfigError("missing required field: noise.gaussian.sigma")
+    gaussian_sigma = _as_nonnegative_float(
+        gaussian_data.get("sigma", 0.0), "noise.gaussian.sigma"
+    )
+
+    poisson_data = _as_mapping(data.get("poisson", {}), "noise.poisson")
+    _reject_unknown(
+        poisson_data,
+        {"enabled", "photon_scale"},
+        "noise.poisson",
+    )
+    poisson_enabled = _as_bool(
+        poisson_data.get("enabled", False), "noise.poisson.enabled"
+    )
+    if poisson_enabled and "photon_scale" not in poisson_data:
+        raise ConfigError("missing required field: noise.poisson.photon_scale")
+    photon_scale = _as_positive_float(
+        poisson_data.get("photon_scale", 1.0),
+        "noise.poisson.photon_scale",
+    )
+
+    return NoiseConfig(
+        gaussian=GaussianNoiseConfig(
+            enabled=gaussian_enabled,
+            mean=gaussian_mean,
+            sigma=gaussian_sigma,
+        ),
+        poisson=PoissonNoiseConfig(
+            enabled=poisson_enabled,
+            photon_scale=photon_scale,
+        ),
+    )
 
 
 def _parse_targets(value: Any, image: ImageConfig) -> TargetsConfig:
@@ -257,6 +334,12 @@ def _as_nonnegative_int(value: Any, path: str) -> int:
     return value
 
 
+def _as_bool(value: Any, path: str) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigError(f"{path} must be a boolean")
+    return value
+
+
 def _as_float(value: Any, path: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConfigError(f"{path} must be a number")
@@ -270,6 +353,13 @@ def _as_positive_float(value: Any, path: str) -> float:
     result = _as_float(value, path)
     if result <= 0.0:
         raise ConfigError(f"{path} must be greater than zero")
+    return result
+
+
+def _as_nonnegative_float(value: Any, path: str) -> float:
+    result = _as_float(value, path)
+    if result < 0.0:
+        raise ConfigError(f"{path} must be non-negative")
     return result
 
 

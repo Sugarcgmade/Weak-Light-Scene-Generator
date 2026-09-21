@@ -2,16 +2,16 @@
 
 用于弱光图像处理研究的参数化数字场景生成器。
 
-当前已实现至 MVP 阶段 2：
+当前已实现至 MVP 阶段 3：
 
 - 从 YAML 读取并校验配置；
 - 生成单个、固定位置、固定强度的 Gaussian 目标；
 - 生成 black、constant 或 gradient 背景；
+- 支持 Gaussian 和 Poisson 噪声；
 - 所有图像数组保持 `[T, H, W]`，且当前要求 `T = 1`；
-- 当前无噪声，因此 `observed == clean`；
 - 始终满足 `clean == signal + background`。
 
-噪声、文件输出、多目标和运动均尚未实现。
+文件输出、多目标和运动均尚未实现。
 
 ## 运行示例
 
@@ -56,6 +56,25 @@ background:
   end: 0.02
   direction: horizontal
 ```
+
+## 噪声配置
+
+噪声处理顺序固定为 Poisson 后 Gaussian。两类噪声默认关闭：
+
+```yaml
+noise:
+  poisson:
+    enabled: true
+    photon_scale: 1000.0
+
+  gaussian:
+    enabled: true
+    mean: 0.0
+    sigma: 0.01
+```
+
+`experiment.seed` 控制噪声随机数；相同配置和 seed 会得到完全相同的
+`observed`。噪声不会原地修改 `signal`、`background` 或 `clean`。
 
 ## 坐标和数据约定
 

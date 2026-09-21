@@ -7,21 +7,18 @@ from numpy.typing import NDArray
 
 from .background import generate_background
 from .config import SceneConfig
+from .noise import apply_noise
 from .target import render_single_target
 
 
 def generate_scene(config: SceneConfig) -> dict[str, NDArray[np.float32]]:
-    """Generate a stage-2 scene entirely in memory.
-
-    Stage 2 has no noise, so observed and clean contain equal values but are
-    returned as independent arrays.
-    """
+    """Generate a stage-3 scene entirely in memory."""
 
     target = config.targets.items[0]
     signal = render_single_target(config.image, target)
     background = generate_background(config.image, config.background)
     clean = signal + background
-    observed = clean.copy()
+    observed = apply_noise(clean, config.noise, config.experiment.seed)
     return {
         "observed": observed,
         "clean": clean,
