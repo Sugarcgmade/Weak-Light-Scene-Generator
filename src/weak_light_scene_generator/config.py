@@ -1,4 +1,4 @@
-"""YAML configuration loading and validation for the stage-1 MVP."""
+"""YAML configuration loading and validation for the research MVP."""
 
 from __future__ import annotations
 
@@ -27,6 +27,15 @@ class ImageConfig:
 
 
 @dataclass(frozen=True)
+class BackgroundConfig:
+    type: str = "black"
+    value: float = 0.0
+    start: float = 0.0
+    end: float = 0.0
+    direction: str = "horizontal"
+
+
+@dataclass(frozen=True)
 class GaussianKernelConfig:
     type: str = "gaussian"
     sigma_x: float = 2.0
@@ -50,11 +59,12 @@ class TargetsConfig:
 class SceneConfig:
     experiment: ExperimentConfig
     image: ImageConfig
+    background: BackgroundConfig
     targets: TargetsConfig
 
 
 def load_config(path: str | Path) -> SceneConfig:
-    """Load a stage-1 scene configuration from YAML."""
+    """Load a scene configuration from YAML."""
 
     config_path = Path(path)
     if not config_path.is_file():
@@ -66,12 +76,18 @@ def load_config(path: str | Path) -> SceneConfig:
         raise ConfigError(f"Invalid YAML in {config_path}: {exc}") from exc
 
     root = _as_mapping(raw, "root")
-    _reject_unknown(root, {"experiment", "image", "targets"}, "root")
+    _reject_unknown(root, {"experiment", "image", "background", "targets"}, "root")
 
     experiment = _parse_experiment(root.get("experiment", {}))
     image = _parse_image(_required(root, "image", "root"))
+    background = _parse_background(root.get("background", {}))
     targets = _parse_targets(_required(root, "targets", "root"), image)
-    return SceneConfig(experiment=experiment, image=image, targets=targets)
+    return SceneConfig(
+        experiment=experiment,
+        image=image,
+        background=background,
+        targets=targets,
+    )
 
 
 def _parse_experiment(value: Any) -> ExperimentConfig:
@@ -97,6 +113,48 @@ def _parse_image(value: Any) -> ImageConfig:
         raise ConfigError("stage 1 only supports image.num_frames = 1")
 
     return ImageConfig(height=height, width=width, num_frames=num_frames)
+
+
+def _parse_background(value: Any) -> BackgroundConfig:
+    data = _as_mapping(value, "background")
+    background_type = data.get("type", "black")
+
+    if background_type == "black":
+        _reject_unknown(data, {"type"}, "background")
+        return BackgroundConfig(type="black")
+
+    if background_type == "constant":
+        _reject_unknown(data, {"type", "value"}, "background")
+        background_value = _as_unit_float(
+            _required(data, "value", "background"), "background.value"
+        )
+        return BackgroundConfig(type="constant", value=background_value)
+
+    if background_type == "gradient":
+        _reject_unknown(
+            data,
+            {"type", "start", "end", "direction"},
+            "background",
+        )
+        start = _as_unit_float(
+            _required(data, "start", "background"), "background.start"
+        )
+        end = _as_unit_float(
+            _required(data, "end", "background"), "background.end"
+        )
+        direction = data.get("direction", "horizontal")
+        if direction not in {"horizontal", "vertical"}:
+            raise ConfigError(
+                "background.direction must be 'horizontal' or 'vertical'"
+            )
+        return BackgroundConfig(
+            type="gradient",
+            start=start,
+            end=end,
+            direction=direction,
+        )
+
+    raise ConfigError("background.type must be 'black', 'constant', or 'gradient'")
 
 
 def _parse_targets(value: Any, image: ImageConfig) -> TargetsConfig:

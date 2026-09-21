@@ -1,4 +1,4 @@
-"""Generate and validate the stage-1 single-target example in memory."""
+"""Generate and validate a stage-2 single-target example in memory."""
 
 from __future__ import annotations
 
@@ -28,7 +28,9 @@ def main() -> None:
         assert array.dtype == np.float32, (name, array.dtype)
 
     assert np.array_equal(arrays["observed"], arrays["clean"])
-    assert np.array_equal(arrays["clean"], arrays["signal"])
+    assert np.array_equal(
+        arrays["clean"], arrays["signal"] + arrays["background"]
+    )
 
     x, y = config.targets.items[0].position
     peak = arrays["signal"][0, int(y), int(x)]
@@ -40,7 +42,13 @@ def main() -> None:
     print(f"dtype: {arrays['observed'].dtype}")
     print(f"target position: ({x}, {y})")
     print(f"target peak: {float(peak):.6f}")
-    print("stage 1 validation: PASS")
+    print(
+        "background range: "
+        f"[{float(arrays['background'].min()):.6f}, "
+        f"{float(arrays['background'].max()):.6f}]"
+    )
+    print("clean == signal + background: PASS")
+    print("stage 2 validation: PASS")
 
 
 if __name__ == "__main__":

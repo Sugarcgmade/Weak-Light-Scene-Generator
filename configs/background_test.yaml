@@ -1,0 +1,27 @@
+experiment:
+  name: gradient_background_stage2
+  seed: 42
+
+image:
+  height: 64
+  width: 96
+  num_frames: 1
+
+background:
+  type: gradient
+  start: 0.01
+  end: 0.03
+  direction: horizontal
+
+targets:
+  count: 1
+
+  defaults:
+    intensity: 0.05
+    kernel:
+      type: gaussian
+      sigma_x: 2.0
+      sigma_y: 2.0
+
+  items:
+    - position: [48.0, 32.0]
