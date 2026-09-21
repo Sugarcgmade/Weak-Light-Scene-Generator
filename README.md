@@ -2,16 +2,17 @@
 
 用于弱光图像处理研究的参数化数字场景生成器。
 
-当前已实现至 MVP 阶段 3：
+当前已实现至 MVP 阶段 4：
 
 - 从 YAML 读取并校验配置；
 - 生成单个、固定位置、固定强度的 Gaussian 目标；
 - 生成 black、constant 或 gradient 背景；
 - 支持 Gaussian 和 Poisson 噪声；
+- 保存完整实验目录，包括数组、配置、预览图和目标标注；
 - 所有图像数组保持 `[T, H, W]`，且当前要求 `T = 1`；
 - 始终满足 `clean == signal + background`。
 
-文件输出、多目标和运动均尚未实现。
+多目标和运动均尚未实现。
 
 ## 运行示例
 
@@ -28,7 +29,30 @@ $env:PYTHONPATH = "src"
 python examples/generate_example.py configs/single_target.yaml
 ```
 
-示例只在内存中生成数据并打印验证结果，不写入 `outputs/`。
+示例生成数据并保存到 `outputs/<experiment_name>/`。如果同名目录已经存在，
+会依次使用 `_001`、`_002` 等后缀，不覆盖已有实验。
+
+每个实验目录的结构为：
+
+```text
+<experiment_name>/
+├── config.yaml
+├── arrays/
+│   ├── observed.npy
+│   ├── clean.npy
+│   ├── signal.npy
+│   └── background.npy
+├── frames/
+│   ├── observed_0000.png
+│   ├── clean_0000.png
+│   ├── signal_0000.png
+│   └── background_0000.png
+└── annotations/
+    └── targets.json
+```
+
+PNG 会将归一化强度裁剪至 `[0, 1]` 后映射为 8 bit，仅用于查看。科研计算
+应使用 `arrays/` 下保持 `float32` 的 `.npy` 文件。
 
 ## 背景配置
 
