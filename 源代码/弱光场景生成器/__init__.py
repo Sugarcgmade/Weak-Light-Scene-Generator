@@ -2,7 +2,7 @@
 
 from .config import ConfigError, SceneConfig, load_config
 from .generator import generate_scene
-from .output import save_experiment
+from .output import save_experiment, save_weaklightlab_dataset
 
 __all__ = [
     "ConfigError",
@@ -10,4 +10,5 @@ __all__ = [
     "generate_scene",
     "load_config",
     "save_experiment",
+    "save_weaklightlab_dataset",
 ]

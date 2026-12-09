@@ -1,0 +1,28 @@
+experiment:
+  name: 等通量_double_lobe
+  seed: 20261203
+image:
+  height: 65
+  width: 65
+background:
+  type: constant
+  value: 0.01
+noise:
+  gaussian:
+    enabled: true
+    sigma: 0.0015
+  poisson:
+    enabled: true
+    photon_scale: 2500
+targets:
+  items:
+  - position:
+    - 32.25
+    - 31.75
+    intensity: 0.8
+    intensity_mode: flux
+    kernel:
+      type: double_lobe
+      sigma_x: 4
+      sigma_y: 2
+      angle_deg: 25

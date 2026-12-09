@@ -15,7 +15,7 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class ExperimentConfig:
-    name: str = "experiment"
+    name: str = "实验"
     seed: int = 0
 
 
@@ -49,23 +49,53 @@ class PoissonNoiseConfig:
 
 
 @dataclass(frozen=True)
-class NoiseConfig:
-    gaussian: GaussianNoiseConfig
-    poisson: PoissonNoiseConfig
+class DarkCurrentNoiseConfig:
+    enabled: bool = False
+    level: float = 0.0
+    photon_scale: float = 1.0
 
 
 @dataclass(frozen=True)
-class GaussianKernelConfig:
+class PrnuNoiseConfig:
+    enabled: bool = False
+    relative_sigma: float = 0.0
+
+
+@dataclass(frozen=True)
+class HotPixelsNoiseConfig:
+    enabled: bool = False
+    fraction: float = 0.0
+    intensity: float = 0.0
+
+
+@dataclass(frozen=True)
+class NoiseConfig:
+    gaussian: GaussianNoiseConfig
+    poisson: PoissonNoiseConfig
+    dark_current: DarkCurrentNoiseConfig
+    prnu: PrnuNoiseConfig
+    hot_pixels: HotPixelsNoiseConfig
+
+
+@dataclass(frozen=True)
+class SpotKernelConfig:
     type: str = "gaussian"
     sigma_x: float = 2.0
     sigma_y: float = 2.0
+    angle_deg: float = 0.0
+
+
+# Existing notebooks construct this class by its original name.
+GaussianKernelConfig = SpotKernelConfig
+SPOT_SHAPES = ("gaussian", "flat_top", "ring", "double_lobe", "comet", "moffat")
 
 
 @dataclass(frozen=True)
 class TargetConfig:
     position: tuple[float, float]
     intensity: float
-    kernel: GaussianKernelConfig
+    kernel: SpotKernelConfig
+    intensity_mode: str = "peak"
 
 
 @dataclass(frozen=True)
@@ -120,7 +150,7 @@ def _parse_experiment(value: Any) -> ExperimentConfig:
     data = _as_mapping(value, "experiment")
     _reject_unknown(data, {"name", "seed"}, "experiment")
 
-    name = data.get("name", "experiment")
+    name = data.get("name", "实验")
     if not isinstance(name, str) or not name.strip():
         raise ConfigError("experiment.name must be a non-empty string")
 
@@ -136,7 +166,7 @@ def _parse_image(value: Any) -> ImageConfig:
     width = _as_positive_int(_required(data, "width", "image"), "image.width")
     num_frames = _as_positive_int(data.get("num_frames", 1), "image.num_frames")
     if num_frames != 1:
-        raise ConfigError("stage 1 only supports image.num_frames = 1")
+        raise ConfigError("current MVP only supports image.num_frames = 1")
 
     return ImageConfig(height=height, width=width, num_frames=num_frames)
 
@@ -185,7 +215,11 @@ def _parse_background(value: Any) -> BackgroundConfig:
 
 def _parse_noise(value: Any) -> NoiseConfig:
     data = _as_mapping(value, "noise")
-    _reject_unknown(data, {"gaussian", "poisson"}, "noise")
+    _reject_unknown(
+        data,
+        {"gaussian", "poisson", "dark_current", "prnu", "hot_pixels"},
+        "noise",
+    )
 
     gaussian_data = _as_mapping(data.get("gaussian", {}), "noise.gaussian")
     _reject_unknown(
@@ -221,6 +255,74 @@ def _parse_noise(value: Any) -> NoiseConfig:
         "noise.poisson.photon_scale",
     )
 
+    dark_current_data = _as_mapping(
+        data.get("dark_current", {}), "noise.dark_current"
+    )
+    _reject_unknown(
+        dark_current_data,
+        {"enabled", "level", "photon_scale"},
+        "noise.dark_current",
+    )
+    dark_current_enabled = _as_bool(
+        dark_current_data.get("enabled", False),
+        "noise.dark_current.enabled",
+    )
+    if dark_current_enabled and "level" not in dark_current_data:
+        raise ConfigError("missing required field: noise.dark_current.level")
+    if dark_current_enabled and "photon_scale" not in dark_current_data:
+        raise ConfigError(
+            "missing required field: noise.dark_current.photon_scale"
+        )
+    dark_current_level = _as_unit_float(
+        dark_current_data.get("level", 0.0),
+        "noise.dark_current.level",
+    )
+    dark_current_photon_scale = _as_positive_float(
+        dark_current_data.get("photon_scale", 1.0),
+        "noise.dark_current.photon_scale",
+    )
+
+    prnu_data = _as_mapping(data.get("prnu", {}), "noise.prnu")
+    _reject_unknown(
+        prnu_data,
+        {"enabled", "relative_sigma"},
+        "noise.prnu",
+    )
+    prnu_enabled = _as_bool(
+        prnu_data.get("enabled", False), "noise.prnu.enabled"
+    )
+    if prnu_enabled and "relative_sigma" not in prnu_data:
+        raise ConfigError("missing required field: noise.prnu.relative_sigma")
+    prnu_relative_sigma = _as_unit_float(
+        prnu_data.get("relative_sigma", 0.0),
+        "noise.prnu.relative_sigma",
+    )
+
+    hot_pixels_data = _as_mapping(
+        data.get("hot_pixels", {}), "noise.hot_pixels"
+    )
+    _reject_unknown(
+        hot_pixels_data,
+        {"enabled", "fraction", "intensity"},
+        "noise.hot_pixels",
+    )
+    hot_pixels_enabled = _as_bool(
+        hot_pixels_data.get("enabled", False),
+        "noise.hot_pixels.enabled",
+    )
+    if hot_pixels_enabled and "fraction" not in hot_pixels_data:
+        raise ConfigError("missing required field: noise.hot_pixels.fraction")
+    if hot_pixels_enabled and "intensity" not in hot_pixels_data:
+        raise ConfigError("missing required field: noise.hot_pixels.intensity")
+    hot_pixels_fraction = _as_unit_float(
+        hot_pixels_data.get("fraction", 0.0),
+        "noise.hot_pixels.fraction",
+    )
+    hot_pixels_intensity = _as_unit_float(
+        hot_pixels_data.get("intensity", 0.0),
+        "noise.hot_pixels.intensity",
+    )
+
     return NoiseConfig(
         gaussian=GaussianNoiseConfig(
             enabled=gaussian_enabled,
@@ -231,6 +333,20 @@ def _parse_noise(value: Any) -> NoiseConfig:
             enabled=poisson_enabled,
             photon_scale=photon_scale,
         ),
+        dark_current=DarkCurrentNoiseConfig(
+            enabled=dark_current_enabled,
+            level=dark_current_level,
+            photon_scale=dark_current_photon_scale,
+        ),
+        prnu=PrnuNoiseConfig(
+            enabled=prnu_enabled,
+            relative_sigma=prnu_relative_sigma,
+        ),
+        hot_pixels=HotPixelsNoiseConfig(
+            enabled=hot_pixels_enabled,
+            fraction=hot_pixels_fraction,
+            intensity=hot_pixels_intensity,
+        ),
     )
 
 
@@ -240,10 +356,10 @@ def _parse_targets(value: Any, image: ImageConfig) -> TargetsConfig:
 
     count = _as_positive_int(data.get("count", 1), "targets.count")
     if count != 1:
-        raise ConfigError("stage 1 only supports targets.count = 1")
+        raise ConfigError("current MVP only supports targets.count = 1")
 
     defaults = _as_mapping(data.get("defaults", {}), "targets.defaults")
-    _reject_unknown(defaults, {"intensity", "kernel"}, "targets.defaults")
+    _reject_unknown(defaults, {"intensity", "intensity_mode", "kernel"}, "targets.defaults")
 
     items = data.get("items")
     if not isinstance(items, list):
@@ -254,12 +370,16 @@ def _parse_targets(value: Any, image: ImageConfig) -> TargetsConfig:
         )
 
     item = _as_mapping(items[0], "targets.items[0]")
-    _reject_unknown(item, {"position", "intensity", "kernel"}, "targets.items[0]")
+    _reject_unknown(item, {"position", "intensity", "intensity_mode", "kernel"}, "targets.items[0]")
 
     position = _parse_position(
         _required(item, "position", "targets.items[0]"), image
     )
-    intensity = _as_unit_float(
+    mode = item.get("intensity_mode", defaults.get("intensity_mode", "peak"))
+    if mode not in ("peak", "flux"):
+        raise ConfigError("target.intensity_mode must be 'peak' or 'flux'")
+    read_intensity = _as_nonnegative_float if mode == "flux" else _as_unit_float
+    intensity = read_intensity(
         item.get("intensity", defaults.get("intensity", 0.05)),
         "targets.items[0].intensity",
     )
@@ -270,21 +390,22 @@ def _parse_targets(value: Any, image: ImageConfig) -> TargetsConfig:
     merged_kernel.update(item_kernel)
     kernel = _parse_kernel(merged_kernel)
 
-    target = TargetConfig(position=position, intensity=intensity, kernel=kernel)
+    target = TargetConfig(position=position, intensity=intensity, kernel=kernel, intensity_mode=mode)
     return TargetsConfig(count=count, items=(target,))
 
 
-def _parse_kernel(value: Any) -> GaussianKernelConfig:
+def _parse_kernel(value: Any) -> SpotKernelConfig:
     data = _as_mapping(value, "target.kernel")
-    _reject_unknown(data, {"type", "sigma_x", "sigma_y"}, "target.kernel")
+    _reject_unknown(data, {"type", "sigma_x", "sigma_y", "angle_deg"}, "target.kernel")
 
     kernel_type = data.get("type", "gaussian")
-    if kernel_type != "gaussian":
-        raise ConfigError("stage 1 only supports kernel.type = 'gaussian'")
+    if kernel_type not in SPOT_SHAPES:
+        raise ConfigError(f"target.kernel.type must be one of {SPOT_SHAPES}")
 
     sigma_x = _as_positive_float(data.get("sigma_x", 2.0), "target.kernel.sigma_x")
     sigma_y = _as_positive_float(data.get("sigma_y", 2.0), "target.kernel.sigma_y")
-    return GaussianKernelConfig(sigma_x=sigma_x, sigma_y=sigma_y)
+    angle_deg = _as_float(data.get("angle_deg", 0.0), "target.kernel.angle_deg")
+    return SpotKernelConfig(type=kernel_type, sigma_x=sigma_x, sigma_y=sigma_y, angle_deg=angle_deg)
 
 
 def _parse_position(value: Any, image: ImageConfig) -> tuple[float, float]:

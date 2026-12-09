@@ -1,0 +1,49 @@
+experiment:
+  name: 传感器噪声测试
+  seed: 42
+
+image:
+  height: 256
+  width: 256
+  num_frames: 1
+
+background:
+  type: constant
+  value: 0.01
+
+noise:
+  poisson:
+    enabled: true
+    photon_scale: 1000.0
+
+  gaussian:
+    enabled: true
+    mean: 0.0
+    sigma: 0.005
+
+  dark_current:
+    enabled: true
+    level: 0.002
+    photon_scale: 1000.0
+
+  prnu:
+    enabled: true
+    relative_sigma: 0.01
+
+  hot_pixels:
+    enabled: true
+    fraction: 0.0005
+    intensity: 0.2
+
+targets:
+  count: 1
+
+  defaults:
+    intensity: 0.05
+    kernel:
+      type: gaussian
+      sigma_x: 2.0
+      sigma_y: 2.0
+
+  items:
+    - position: [128.0, 128.0]

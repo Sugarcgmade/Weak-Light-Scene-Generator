@@ -12,7 +12,7 @@ from .target import render_single_target
 
 
 def generate_scene(config: SceneConfig) -> dict[str, NDArray[np.float32]]:
-    """Generate a stage-3 scene entirely in memory."""
+    """Generate one configured scene entirely in memory."""
 
     target = config.targets.items[0]
     signal = render_single_target(config.image, target)

@@ -1,5 +1,5 @@
 experiment:
-  name: gradient_background_stage2
+  name: 渐变背景_阶段2
   seed: 42
 
 image:

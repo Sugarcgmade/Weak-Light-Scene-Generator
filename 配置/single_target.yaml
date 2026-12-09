@@ -1,5 +1,5 @@
 experiment:
-  name: single_gaussian_stage1
+  name: 单高斯目标_阶段1
   seed: 42
 
 image:

@@ -1,5 +1,5 @@
 experiment:
-  name: gaussian_noise_stage3
+  name: 高斯噪声_阶段3
   seed: 42
 
 image:
